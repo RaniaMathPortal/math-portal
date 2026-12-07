@@ -120,7 +120,7 @@ function normalizeArabicName(name) {
 }
 
 // ==========================================================================
-// 4. Login & Device Lock Logic
+// 4. Login Logic (No Device Lock)
 // ==========================================================================
 window.checkStudentLogin = async function() {
     const nameInput = document.getElementById('studentNameInput').value;
@@ -135,7 +135,7 @@ window.checkStudentLogin = async function() {
     const cleanEnteredName = normalizeArabicName(nameInput);
 
     try {
-        const { doc, getDoc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
+        const { doc, getDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
         const studentRef = doc(window.db, "students", codeInput);
         const studentSnap = await getDoc(studentRef);
 
@@ -152,24 +152,6 @@ window.checkStudentLogin = async function() {
             errorMsg.innerHTML = "❌ Access Denied: This code does not belong to this name.";
             errorMsg.style.display = 'block';
             return;
-        }
-
-        // Device Lock Logic
-        let currentDeviceId = localStorage.getItem('deviceId');
-        if (!currentDeviceId) {
-            currentDeviceId = 'device_' + Math.random().toString(36).substr(2, 9);
-            localStorage.setItem('deviceId', currentDeviceId);
-        }
-
-        if (studentData.deviceId && studentData.deviceId !== currentDeviceId) {
-            errorMsg.innerHTML = "❌ Access Denied: This account is locked to another device. Contact Mrs. Rania.";
-            errorMsg.style.display = 'block';
-            return;
-        }
-
-        // If deviceId is null (new/reset), save this device to Firebase
-        if (!studentData.deviceId) {
-            await updateDoc(studentRef, { deviceId: currentDeviceId });
         }
 
         // Success! Save Session
@@ -194,17 +176,45 @@ window.checkStudentLogin = async function() {
 };
 
 // ==========================================================================
-// 5. Page Load Authentication Check
+// 5. Page Load Authentication, Grade Lock & Navigation Fixes
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", () => {
     const gate = document.getElementById("passwordGate");
-    if (!gate) return;
+    const isLoggedIn = sessionStorage.getItem("mathPortalAuth") === "true";
+    const studentGrade = sessionStorage.getItem("studentGrade");
 
-    if (sessionStorage.getItem("mathPortalAuth") === "true") {
-        gate.style.display = "none";
-        document.body.classList.remove("locked");
-    } else {
-        document.body.classList.add("locked");
+    // 1. Hide login gate if already logged in
+    if (gate) {
+        if (isLoggedIn) {
+            gate.style.display = "none";
+            document.body.classList.remove("locked");
+        } else {
+            document.body.classList.add("locked");
+        }
+    }
+
+    // 2. Redirect students away from the main Dashboard (index.html)
+    const currentPath = window.location.pathname;
+    if (isLoggedIn && studentGrade) {
+        if (currentPath.includes('index.html') || currentPath === '/' || currentPath.endsWith('/math-portal/')) {
+            window.location.href = `sessions-archive.html?grade=${studentGrade}`;
+            return; // Stop execution
+        }
+    }
+
+    // 3. Fix the "Back to Dashboard" buttons for students
+    if (isLoggedIn && studentGrade) {
+        const backBtn = document.querySelector('.back-btn');
+        if (backBtn) {
+            if (currentPath.includes('lessons.html')) {
+                // In a lesson, "Back" goes to their grade's archive
+                backBtn.href = `sessions-archive.html?grade=${studentGrade}`;
+                backBtn.innerHTML = `← Back to Grade ${studentGrade} Units`;
+            } else if (currentPath.includes('sessions-archive.html')) {
+                // On the archive page, hide "Back to Dashboard" entirely to keep them locked in their view
+                backBtn.style.display = 'none';
+            }
+        }
     }
 });
 
@@ -219,7 +229,7 @@ window.logoutStudent = function() {
 };
 
 // ==========================================================================
-// 6. Teacher Panel Logic (Keep existing)
+// 6. Teacher Panel Logic
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("lessonPageTitle")) {
