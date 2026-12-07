@@ -120,23 +120,33 @@ function normalizeArabicName(name) {
 }
 
 // ==========================================================================
-// 4. Login Logic (No Device Lock)
+// 4. Login Logic (Students + Teacher Master Key)
 // ==========================================================================
 window.checkStudentLogin = async function() {
-    const nameInput = document.getElementById('studentNameInput').value;
-    const codeInput = document.getElementById('accessCodeInput').value.trim().toUpperCase();
+    const nameInput = document.getElementById('studentNameInput').value.trim();
+    const codeInput = document.getElementById('accessCodeInput').value.trim();
     const errorMsg = document.getElementById('passwordError');
 
+    // --- TEACHER MASTER KEY (Check this FIRST so name can be blank) ---
+    if (codeInput === "RaniaAdmin2026") {
+        sessionStorage.setItem("mathPortalAuth", "true");
+        sessionStorage.setItem("teacherAuth", "true");
+        window.location.href = `index.html`; // Send to main dashboard
+        return;
+    }
+
+    // --- STUDENT LOGIN (Require both name and code) ---
     if (!nameInput || !codeInput) {
         errorMsg.style.display = 'block';
         return;
     }
 
     const cleanEnteredName = normalizeArabicName(nameInput);
+    const formattedCode = codeInput.toUpperCase();
 
     try {
         const { doc, getDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
-        const studentRef = doc(window.db, "students", codeInput);
+        const studentRef = doc(window.db, "students", formattedCode);
         const studentSnap = await getDoc(studentRef);
 
         if (!studentSnap.exists()) {
@@ -176,11 +186,12 @@ window.checkStudentLogin = async function() {
 };
 
 // ==========================================================================
-// 5. Page Load Authentication, Grade Lock & Navigation Fixes
+// 5. Page Load Authentication, Teacher Bypass & Navigation Fixes
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", () => {
     const gate = document.getElementById("passwordGate");
     const isLoggedIn = sessionStorage.getItem("mathPortalAuth") === "true";
+    const isTeacher = sessionStorage.getItem("teacherAuth") === "true";
     const studentGrade = sessionStorage.getItem("studentGrade");
 
     // 1. Hide login gate if already logged in
@@ -193,25 +204,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // 2. Redirect students away from the main Dashboard (index.html)
+    // 2. Redirect ONLY STUDENTS away from the main Dashboard
     const currentPath = window.location.pathname;
-    if (isLoggedIn && studentGrade) {
+    if (isLoggedIn && studentGrade && !isTeacher) {
         if (currentPath.includes('index.html') || currentPath === '/' || currentPath.endsWith('/math-portal/')) {
             window.location.href = `sessions-archive.html?grade=${studentGrade}`;
-            return; // Stop execution
+            return; 
         }
     }
 
     // 3. Fix the "Back to Dashboard" buttons for students
-    if (isLoggedIn && studentGrade) {
+    if (isLoggedIn && studentGrade && !isTeacher) {
         const backBtn = document.querySelector('.back-btn');
         if (backBtn) {
             if (currentPath.includes('lessons.html')) {
-                // In a lesson, "Back" goes to their grade's archive
                 backBtn.href = `sessions-archive.html?grade=${studentGrade}`;
                 backBtn.innerHTML = `← Back to Grade ${studentGrade} Units`;
             } else if (currentPath.includes('sessions-archive.html')) {
-                // On the archive page, hide "Back to Dashboard" entirely to keep them locked in their view
                 backBtn.style.display = 'none';
             }
         }
@@ -229,7 +238,7 @@ window.logoutStudent = function() {
 };
 
 // ==========================================================================
-// 6. Teacher Panel Logic
+// 6. Teacher Panel Logic (Lesson Page)
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("lessonPageTitle")) {
@@ -281,11 +290,12 @@ async function loadLessonData() {
     const selectedGrade = urlParams.get('grade');
     const clickedLessonName = urlParams.get('lessonName');
     const clickedUnitName = urlParams.get('unitName');
-    const isTeacher = urlParams.get('teacher') === 'true';
+    const isTeacherQuery = urlParams.get('teacher') === 'true';
+    const isTeacherAuth = sessionStorage.getItem("teacherAuth") === "true";
 
-    // Grade Lock Check
+    // Grade Lock Check (Only for students)
     const studentGrade = sessionStorage.getItem("studentGrade");
-    if (!isTeacher && studentGrade && studentGrade !== selectedGrade) {
+    if (!isTeacherQuery && !isTeacherAuth && studentGrade && studentGrade !== selectedGrade) {
         window.location.href = `sessions-archive.html?grade=${studentGrade}`;
         return;
     }
@@ -304,7 +314,7 @@ async function loadLessonData() {
     if (document.getElementById("lessonPageTitle")) document.getElementById("lessonPageTitle").textContent = finalHeadingText;
     if (document.getElementById("gradeMeta")) document.getElementById("gradeMeta").textContent = `${gradeData.gradeTitle} • ${finalUnitText}`;
 
-    if (!isTeacher) {
+    if (!isTeacherQuery && !isTeacherAuth) {
         localStorage.setItem(`seen_${selectedGrade}_${finalHeadingText}`, new Date().toISOString());
     }
 
@@ -328,12 +338,12 @@ async function loadLessonData() {
         console.error("Error loading video data:", error);
     }
 
-    if (isTeacher) {
-        const isTeacherAuth = sessionStorage.getItem("teacherAuth") === "true";
+    if (isTeacherQuery) {
         if (!isTeacherAuth) {
             const enteredTeacherPass = prompt("Enter Teacher Password to access Admin Panel:");
-            if (enteredTeacherPass === "RaniaAdmin2026") sessionStorage.setItem("teacherAuth", "true");
-            else {
+            if (enteredTeacherPass === "RaniaAdmin2026") {
+                sessionStorage.setItem("teacherAuth", "true");
+            } else {
                 showToast("Incorrect Teacher Password.", "error");
                 const url = new URL(window.location.href);
                 url.searchParams.delete('teacher');
