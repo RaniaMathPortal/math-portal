@@ -88,7 +88,14 @@ const mathDatabase = {
 };
 
 // ==========================================================================
-// 2. Custom Notification System
+// 2. Dashboard Router Logic
+// ==========================================================================
+function selectGrade(gradeNumber) {
+    window.location.href = `sessions-archive.html?grade=${gradeNumber}`;
+}
+
+// ==========================================================================
+// 3. Custom Notification System
 // ==========================================================================
 function showToast(message, type = 'success') {
     let container = document.getElementById('toastContainer');
@@ -107,7 +114,7 @@ function showToast(message, type = 'success') {
 }
 
 // ==========================================================================
-// 3. Arabic Name Normalization
+// 4. Arabic Name Normalization
 // ==========================================================================
 function normalizeArabicName(name) {
     if (!name) return "";
@@ -120,7 +127,7 @@ function normalizeArabicName(name) {
 }
 
 // ==========================================================================
-// 4. Login Logic (Students + Teacher Master Key)
+// 5. Login Logic (Students + Teacher Master Key)
 // ==========================================================================
 window.checkStudentLogin = async function() {
     const nameInput = document.getElementById('studentNameInput').value.trim();
@@ -186,7 +193,7 @@ window.checkStudentLogin = async function() {
 };
 
 // ==========================================================================
-// 5. Page Load Authentication, Teacher Bypass & Navigation Fixes
+// 6. Page Load Authentication, Teacher Bypass & Navigation Fixes
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", () => {
     const gate = document.getElementById("passwordGate");
@@ -238,7 +245,7 @@ window.logoutStudent = function() {
 };
 
 // ==========================================================================
-// 6. Teacher Panel Logic (Lesson Page)
+// 7. Teacher Panel Logic (Lesson Page)
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("lessonPageTitle")) {
