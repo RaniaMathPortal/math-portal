@@ -1,4 +1,9 @@
 // ==========================================================================
+// 0. Shared Teacher Password (single source of truth)
+// ==========================================================================
+window.TEACHER_PASSWORD = "RaniaAdmin2026";
+
+// ==========================================================================
 // 1. Unified Math Database Matrix (Grades 5 to 10 Complete Syllabi)
 // ==========================================================================
 const mathDatabase = {
@@ -6,7 +11,7 @@ const mathDatabase = {
         gradeTitle: "Grade 5 Mathematics",
         lessonTitle: "Place Value up to Thousandths",
         unitInfo: "Unit 1 • Decimals",
-        videoUrl: "", 
+        videoUrl: "",
         hasIndex: true,
         units: [
             { name: "Unit 1: Decimals to the Thousandths", lessons: ["L1–3: Place Value, Fractions as Decimals & Decomposing", "L4 & 5: Comparing and Rounding Decimals", "L6–10: Estimating, Adding & Subtracting Decimals"] },
@@ -21,7 +26,7 @@ const mathDatabase = {
         gradeTitle: "Grade 6 Mathematics",
         lessonTitle: "Divisibility Rules & Long Division",
         unitInfo: "Unit 1 • Number System",
-        videoUrl: "", 
+        videoUrl: "",
         hasIndex: true,
         units: [
             { name: "Unit 1: Number System & Divisibility", lessons: ["L1: Divisibility Rules and Long Division Algorithm", "L2: Prime Factorization, G.C.F. & L.C.M. via Venn Diagrams", "L3: Modeling and Solving Fraction Addition/Subtraction"] },
@@ -49,7 +54,7 @@ const mathDatabase = {
         gradeTitle: "Grade 8 Mathematics (Prep 2)",
         lessonTitle: "Real Numbers & Their Operations",
         unitInfo: "Unit 1 • Real Numbers",
-        videoUrl: "", 
+        videoUrl: "",
         hasIndex: true,
         units: [
             { name: "Unit 1: Real Numbers", lessons: ["L1: Real numbers", "L2: Intervals and their operations", "L3: Operations on real numbers", "L4: Laws of square and cube roots", "L5: Laws of exponents in real numbers"] },
@@ -119,10 +124,10 @@ function showToast(message, type = 'success') {
 function normalizeArabicName(name) {
     if (!name) return "";
     return name.trim()
-        .replace(/\s+/g, ' ') // Remove extra spaces
-        .replace(/[أإآ]/g, 'ا') // Normalize Alef
-        .replace(/ة/g, 'ه')     // Normalize Taa Marbuta
-        .replace(/ى/g, 'ي')     // Normalize Yaa
+        .replace(/\s+/g, ' ')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي')
         .toLowerCase();
 }
 
@@ -135,10 +140,11 @@ window.checkStudentLogin = async function() {
     const errorMsg = document.getElementById('passwordError');
 
     // --- TEACHER MASTER KEY (Check this FIRST so name can be blank) ---
-    if (codeInput === "RaniaAdmin2026") {
-        sessionStorage.setItem("mathPortalAuth", "true");
-        sessionStorage.setItem("teacherAuth", "true");
-        window.location.href = `index.html`; // Send to main dashboard
+    if (codeInput === window.TEACHER_PASSWORD) {
+        localStorage.setItem("mathPortalAuth", "true");
+        localStorage.setItem("teacherAuth", "true");
+        localStorage.setItem("adminAuth", "true");
+        window.location.href = `index.html`;
         return;
     }
 
@@ -164,26 +170,32 @@ window.checkStudentLogin = async function() {
         const studentData = studentSnap.data();
         const cleanDbName = normalizeArabicName(studentData.name);
 
-        // Check Name Match
         if (cleanEnteredName !== cleanDbName) {
             errorMsg.innerHTML = "❌ Access Denied: This code does not belong to this name.";
             errorMsg.style.display = 'block';
             return;
         }
 
-        // Success! Save Session
-        sessionStorage.setItem("mathPortalAuth", "true");
-        sessionStorage.setItem("studentName", studentData.name);
-        sessionStorage.setItem("studentGrade", studentData.grade);
+        localStorage.setItem("mathPortalAuth", "true");
+        localStorage.setItem("studentName", studentData.name);
+        localStorage.setItem("studentGrade", studentData.grade);
 
-        // Smart Redirect
         const currentPage = window.location.pathname;
+        const urlGrade = new URLSearchParams(window.location.search).get('grade');
+
         if (currentPage.includes('index.html') || currentPage === '/' || currentPage.endsWith('/math-portal/')) {
             window.location.href = `sessions-archive.html?grade=${studentData.grade}`;
-        } else {
-            document.getElementById('passwordGate').style.display = 'none';
-            document.body.classList.remove('locked');
+            return;
         }
+
+        if ((currentPage.includes('lessons.html') || currentPage.includes('sessions-archive.html'))
+            && urlGrade && String(studentData.grade) !== String(urlGrade)) {
+            window.location.href = `sessions-archive.html?grade=${studentData.grade}`;
+            return;
+        }
+
+        document.getElementById('passwordGate').style.display = 'none';
+        document.body.classList.remove('locked');
 
     } catch (error) {
         console.error("Login error:", error);
@@ -197,11 +209,15 @@ window.checkStudentLogin = async function() {
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", () => {
     const gate = document.getElementById("passwordGate");
-    const isLoggedIn = sessionStorage.getItem("mathPortalAuth") === "true";
-    const isTeacher = sessionStorage.getItem("teacherAuth") === "true";
-    const studentGrade = sessionStorage.getItem("studentGrade");
+    const isLoggedIn =
+        localStorage.getItem("mathPortalAuth") === "true" ||
+        sessionStorage.getItem("mathPortalAuth") === "true";
+    const isTeacher =
+        localStorage.getItem("teacherAuth") === "true" ||
+        sessionStorage.getItem("teacherAuth") === "true";
+    const studentGrade =
+        localStorage.getItem("studentGrade") || sessionStorage.getItem("studentGrade");
 
-    // 1. Hide login gate if already logged in
     if (gate) {
         if (isLoggedIn) {
             gate.style.display = "none";
@@ -211,16 +227,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // 2. Redirect ONLY STUDENTS away from the main Dashboard
     const currentPath = window.location.pathname;
     if (isLoggedIn && studentGrade && !isTeacher) {
         if (currentPath.includes('index.html') || currentPath === '/' || currentPath.endsWith('/math-portal/')) {
             window.location.href = `sessions-archive.html?grade=${studentGrade}`;
-            return; 
+            return;
         }
     }
 
-    // 3. Fix the "Back to Dashboard" buttons for students
     if (isLoggedIn && studentGrade && !isTeacher) {
         const backBtn = document.querySelector('.back-btn');
         if (backBtn) {
@@ -236,10 +250,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
 window.logoutStudent = function() {
     if (confirm("Are you sure you want to log out?")) {
+        localStorage.removeItem("mathPortalAuth");
+        localStorage.removeItem("studentName");
+        localStorage.removeItem("studentGrade");
+        localStorage.removeItem("teacherAuth");
+        localStorage.removeItem("adminAuth");
+
         sessionStorage.removeItem("mathPortalAuth");
         sessionStorage.removeItem("studentName");
         sessionStorage.removeItem("studentGrade");
         sessionStorage.removeItem("teacherAuth");
+        sessionStorage.removeItem("adminAuth");
+
         window.location.reload();
     }
 };
@@ -298,10 +320,12 @@ async function loadLessonData() {
     const clickedLessonName = urlParams.get('lessonName');
     const clickedUnitName = urlParams.get('unitName');
     const isTeacherQuery = urlParams.get('teacher') === 'true';
-    const isTeacherAuth = sessionStorage.getItem("teacherAuth") === "true";
+    const isTeacherAuth =
+        localStorage.getItem("teacherAuth") === "true" ||
+        sessionStorage.getItem("teacherAuth") === "true";
 
-    // Grade Lock Check (Only for students)
-    const studentGrade = sessionStorage.getItem("studentGrade");
+    const studentGrade =
+        localStorage.getItem("studentGrade") || sessionStorage.getItem("studentGrade");
     if (!isTeacherQuery && !isTeacherAuth && studentGrade && studentGrade !== selectedGrade) {
         window.location.href = `sessions-archive.html?grade=${studentGrade}`;
         return;
@@ -321,7 +345,11 @@ async function loadLessonData() {
     if (document.getElementById("lessonPageTitle")) document.getElementById("lessonPageTitle").textContent = finalHeadingText;
     if (document.getElementById("gradeMeta")) document.getElementById("gradeMeta").textContent = `${gradeData.gradeTitle} • ${finalUnitText}`;
 
-    if (!isTeacherQuery && !isTeacherAuth) {
+    // Fix #2: only mark as seen if actually logged in as a student (not teacher, not anonymous)
+    const isLoggedIn =
+        localStorage.getItem("mathPortalAuth") === "true" ||
+        sessionStorage.getItem("mathPortalAuth") === "true";
+    if (!isTeacherQuery && !isTeacherAuth && isLoggedIn) {
         localStorage.setItem(`seen_${selectedGrade}_${finalHeadingText}`, new Date().toISOString());
     }
 
@@ -345,17 +373,24 @@ async function loadLessonData() {
         console.error("Error loading video data:", error);
     }
 
-    if (isTeacherQuery) {
+    // Teacher mode auto-enabled when teacher is authenticated
+    if (isTeacherQuery || isTeacherAuth) {
         if (!isTeacherAuth) {
-            const enteredTeacherPass = prompt("Enter Teacher Password to access Admin Panel:");
-            if (enteredTeacherPass === "RaniaAdmin2026") {
-                sessionStorage.setItem("teacherAuth", "true");
+            let enteredTeacherPass = null;
+            try {
+                enteredTeacherPass = prompt("Enter Teacher Password to access Admin Panel:");
+            } catch (e) {
+                enteredTeacherPass = null;
+            }
+            if (enteredTeacherPass === window.TEACHER_PASSWORD) {
+                localStorage.setItem("teacherAuth", "true");
+                localStorage.setItem("adminAuth", "true");
             } else {
-                showToast("Incorrect Teacher Password.", "error");
+                showToast("Teacher access cancelled or blocked.", "error");
                 const url = new URL(window.location.href);
                 url.searchParams.delete('teacher');
                 window.location.replace(url.toString());
-                return; 
+                return;
             }
         }
 
@@ -403,13 +438,13 @@ function addInput(type, value = "") {
     const container = document.getElementById(`${type}InputsContainer`);
     const div = document.createElement('div');
     div.className = 'input-group dynamic-input-group';
-    
+
     const input = document.createElement('input');
     input.type = 'text';
     input.className = `${type}UrlInput`;
     input.placeholder = "https://www.youtube.com/watch?v=...";
     input.value = value;
-    
+
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.innerHTML = '✕';
@@ -426,7 +461,7 @@ async function saveTeacherLinks() {
     const selectedGrade = urlParams.get('grade');
     const clickedLessonName = urlParams.get('lessonName');
     const gradeData = mathDatabase[selectedGrade];
-    
+
     if (!gradeData) return showToast("Error: Grade data not found.", "error");
 
     const finalHeadingText = clickedLessonName ? clickedLessonName : gradeData.lessonTitle;
@@ -445,17 +480,17 @@ async function saveTeacherLinks() {
         if (clean) homeworkVideos.push(clean);
     });
 
-    let dataObj = { 
-        sessionVideos: sessionVideos, 
+    let dataObj = {
+        sessionVideos: sessionVideos,
         homeworkVideos: homeworkVideos,
-        lastUpdated: new Date().toISOString() 
+        lastUpdated: new Date().toISOString()
     };
 
     try {
         const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
         const docRef = doc(window.db, "lessons", `${selectedGrade}_${finalHeadingText.replace(/\s+/g, '_')}`);
         await setDoc(docRef, dataObj, { merge: true });
-        
+
         showToast("Links saved to the cloud! Refreshing...", "success");
         setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
@@ -467,7 +502,13 @@ async function saveTeacherLinks() {
 function toggleTeacherMode(status) {
     const url = new URL(window.location.href);
     if (status) url.searchParams.set('teacher', 'true');
-    else { url.searchParams.delete('teacher'); sessionStorage.removeItem('teacherAuth'); }
+    else {
+        url.searchParams.delete('teacher');
+        localStorage.removeItem('teacherAuth');
+        localStorage.removeItem('adminAuth');
+        sessionStorage.removeItem('teacherAuth');
+        sessionStorage.removeItem('adminAuth');
+    }
     window.location.replace(url.toString());
 }
 
@@ -481,12 +522,12 @@ async function clearLessonCache() {
     if (!confirm("Are you sure you want to REMOVE all video links for this lesson? This will delete them for all students.")) return;
 
     const finalHeadingText = clickedLessonName ? clickedLessonName : gradeData.lessonTitle;
-    
+
     try {
         const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
         const docRef = doc(window.db, "lessons", `${selectedGrade}_${finalHeadingText.replace(/\s+/g, '_')}`);
         await setDoc(docRef, { sessionVideos: [], homeworkVideos: [], lastUpdated: null }, { merge: true });
-        
+
         showToast("Video links removed successfully!", "success");
         setTimeout(() => window.location.reload(), 1500);
     } catch (error) {

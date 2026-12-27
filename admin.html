@@ -44,7 +44,6 @@
             <div style="font-size: 3rem; margin-bottom: 1rem;">🛡️</div>
             <h2 style="color: white; margin-bottom: 0.5rem;">Admin Access</h2>
             <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.9rem;">Enter the Teacher Password to manage students.</p>
-            
             <form onsubmit="event.preventDefault(); checkAdminPassword();">
                 <input type="password" id="adminPasswordInput" placeholder="Teacher Password" style="width: 100%; padding: 1rem; background: #0b0f19; border: 1px solid var(--border-color); border-radius: 10px; color: white; font-family: inherit; font-size: 1rem; margin-bottom: 1rem; text-align: center;">
                 <button type="submit" style="width: 100%; padding: 1rem; background: var(--accent-primary); color: white; border: none; border-radius: 10px; font-family: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.2s;">Unlock Admin</button>
@@ -66,7 +65,6 @@
         </header>
 
         <div class="admin-card">
-            <!-- Generator Form -->
             <div class="input-row">
                 <input type="text" id="studentName" placeholder="Student Full Name (e.g., أحمد يوسف)">
                 <select id="studentGrade">
@@ -80,7 +78,6 @@
             </div>
             <button class="generate-btn" onclick="generateCode()">🚀 Generate Smart Code</button>
 
-            <!-- Students List -->
             <table class="student-table">
                 <thead>
                     <tr>
@@ -100,7 +97,7 @@
     <!-- Firebase SDK -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAE6tzeY9dmC1l30z05SBJ7KgN5k_ZwRIqs",
@@ -114,24 +111,17 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
-        // --- Admin Authentication ---
-        const ADMIN_PASSWORD = "RaniaAdmin2026";
-        
-        window.checkAdminPassword = function() {
-            const input = document.getElementById('adminPasswordInput').value;
-            if (input === ADMIN_PASSWORD) {
-                sessionStorage.setItem("adminAuth", "true");
-                showAdminPanel();
-            } else {
-                document.getElementById('adminError').style.display = 'block';
-                document.getElementById('adminPasswordInput').value = '';
-            }
-        };
+        // Load shared password (fallback if script.js not loaded)
+        const ADMIN_PASSWORD = window.TEACHER_PASSWORD || "RaniaAdmin2026";
 
-        window.logoutAdmin = function() {
-            sessionStorage.removeItem("adminAuth");
-            window.location.reload();
-        };
+        function isTeacherAuthenticated() {
+            return (
+                localStorage.getItem("adminAuth") === "true" ||
+                localStorage.getItem("teacherAuth") === "true" ||
+                sessionStorage.getItem("adminAuth") === "true" ||
+                sessionStorage.getItem("teacherAuth") === "true"
+            );
+        }
 
         function showAdminPanel() {
             document.getElementById('adminGate').style.display = 'none';
@@ -140,11 +130,34 @@
             loadStudents();
         }
 
-        if (sessionStorage.getItem("adminAuth") === "true") {
+        window.checkAdminPassword = function() {
+            const input = document.getElementById('adminPasswordInput').value;
+            if (input === ADMIN_PASSWORD) {
+                localStorage.setItem("adminAuth", "true");
+                localStorage.setItem("teacherAuth", "true");
+                localStorage.setItem("mathPortalAuth", "true");
+                showAdminPanel();
+            } else {
+                document.getElementById('adminError').style.display = 'block';
+                document.getElementById('adminPasswordInput').value = '';
+            }
+        };
+
+        window.logoutAdmin = function() {
+            localStorage.removeItem("adminAuth");
+            localStorage.removeItem("teacherAuth");
+            localStorage.removeItem("mathPortalAuth");
+            sessionStorage.removeItem("adminAuth");
+            sessionStorage.removeItem("teacherAuth");
+            sessionStorage.removeItem("mathPortalAuth");
+            window.location.reload();
+        };
+
+        // Auto-unlock if already authenticated (persistent across browser close)
+        if (isTeacherAuthenticated()) {
             showAdminPanel();
         }
 
-        // --- Generate Code Logic ---
         window.generateCode = async function() {
             const nameInput = document.getElementById('studentName');
             const gradeInput = document.getElementById('studentGrade');
@@ -153,9 +166,27 @@
 
             if (!name) return alert("Please enter a student name.");
 
-            // Random 3-digit number (100-999)
-            const randomNum = Math.floor(100 + Math.random() * 900); 
-            const code = `RANIA-G${grade}-${randomNum}`;
+            let code = null;
+            for (let attempt = 0; attempt < 20; attempt++) {
+                const randomNum = Math.floor(100 + Math.random() * 900);
+                const candidate = `RANIA-G${grade}-${randomNum}`;
+                try {
+                    const snap = await getDoc(doc(db, "students", candidate));
+                    if (!snap.exists()) {
+                        code = candidate;
+                        break;
+                    }
+                } catch (err) {
+                    console.error("Error checking code collision:", err);
+                    code = candidate;
+                    break;
+                }
+            }
+
+            if (!code) {
+                alert("❌ Could not generate a unique code after 20 attempts. Please try again.");
+                return;
+            }
 
             try {
                 await setDoc(doc(db, "students", code), {
@@ -164,9 +195,8 @@
                     code: code,
                     createdAt: new Date().toISOString()
                 });
-
-                nameInput.value = ''; // Clear input
-                loadStudents(); // Refresh table
+                nameInput.value = '';
+                loadStudents();
                 alert(`✅ Code generated: ${code}`);
             } catch (error) {
                 console.error("Error generating code:", error);
@@ -174,17 +204,46 @@
             }
         };
 
-        // --- Table Actions ---
-        window.copyCode = function(code) {
-            navigator.clipboard.writeText(code);
-            alert("📋 Code copied to clipboard!");
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        window.copyCode = async function(code) {
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(code);
+                    alert("📋 Code copied to clipboard!");
+                    return;
+                }
+                throw new Error("Clipboard API unavailable");
+            } catch (err) {
+                // Fallback: temporary textarea copy
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = code;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    alert("📋 Code copied to clipboard!");
+                } catch (fallbackErr) {
+                    alert("⚠️ Could not copy automatically. Please select and copy manually: " + code);
+                }
+            }
         };
 
         window.deleteStudent = async function(code) {
             if (!confirm("Are you sure you want to REVOKE this student's access? They will be locked out immediately.")) return;
             try {
                 await deleteDoc(doc(db, "students", code));
-                loadStudents(); // Refresh table
+                loadStudents();
                 alert("🗑️ Student access revoked.");
             } catch (error) {
                 console.error("Error deleting student:", error);
@@ -192,7 +251,6 @@
             }
         };
 
-        // --- Load Students ---
         async function loadStudents() {
             const tbody = document.getElementById('studentsTableBody');
             tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-secondary); padding: 2rem;">Loading...</td></tr>';
@@ -200,30 +258,56 @@
             try {
                 const querySnapshot = await getDocs(collection(db, "students"));
                 tbody.innerHTML = '';
-                
+
                 if (querySnapshot.empty) {
                     tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-secondary); padding: 2rem;">No students added yet.</td></tr>';
                     return;
                 }
 
-                // Sort by grade, then name
                 const students = [];
-                querySnapshot.forEach((doc) => students.push(doc.data()));
+                querySnapshot.forEach((docSnap) => students.push(docSnap.data()));
                 students.sort((a, b) => a.grade - b.grade || a.name.localeCompare(b.name, 'ar'));
 
                 students.forEach((student) => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td style="font-weight: 600;">${student.name}</td>
-                        <td>Grade ${student.grade}</td>
-                        <td><span class="code-badge">${student.code}</span></td>
-                        <td>
-                            <div class="action-cell">
-                                <button class="action-btn copy-btn" onclick="copyCode('${student.code}')">Copy Code</button>
-                                <button class="action-btn delete-btn" onclick="deleteStudent('${student.code}')">Revoke</button>
-                            </div>
-                        </td>
-                    `;
+
+                    const tdName = document.createElement('td');
+                    tdName.style.fontWeight = "600";
+                    tdName.textContent = student.name || "(unknown)";
+
+                    const tdGrade = document.createElement('td');
+                    tdGrade.textContent = `Grade ${student.grade}`;
+
+                    const tdCode = document.createElement('td');
+                    const badge = document.createElement('span');
+                    badge.className = "code-badge";
+                    badge.textContent = student.code || "";
+                    tdCode.appendChild(badge);
+
+                    const tdActions = document.createElement('td');
+                    const actionCell = document.createElement('div');
+                    actionCell.className = "action-cell";
+
+                    const copyBtn = document.createElement('button');
+                    copyBtn.className = "action-btn copy-btn";
+                    copyBtn.textContent = "Copy Code";
+                    copyBtn.dataset.code = student.code || "";
+                    copyBtn.addEventListener('click', () => copyCode(copyBtn.dataset.code));
+
+                    const delBtn = document.createElement('button');
+                    delBtn.className = "action-btn delete-btn";
+                    delBtn.textContent = "Revoke";
+                    delBtn.dataset.code = student.code || "";
+                    delBtn.addEventListener('click', () => deleteStudent(delBtn.dataset.code));
+
+                    actionCell.appendChild(copyBtn);
+                    actionCell.appendChild(delBtn);
+                    tdActions.appendChild(actionCell);
+
+                    tr.appendChild(tdName);
+                    tr.appendChild(tdGrade);
+                    tr.appendChild(tdCode);
+                    tr.appendChild(tdActions);
                     tbody.appendChild(tr);
                 });
             } catch (error) {
