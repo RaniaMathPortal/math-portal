@@ -13,6 +13,15 @@
         .logout-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.85rem; transition: all 0.2s; }
         .logout-btn:hover { border-color: #ef4444; color: #ef4444; }
         .upload-status { font-size: 0.85rem; color: #94a3b8; margin-top: 0.25rem; }
+
+        /* Hide native video download & overflow menu buttons */
+        video::-webkit-media-controls-overflow-button,
+        video::-internal-media-controls-download-button {
+            display: none !important;
+        }
+        video::-webkit-media-controls-enclosure {
+            overflow: hidden;
+        }
     </style>
 </head>
 <body>
@@ -113,7 +122,14 @@
                         <h2>🎬 Recorded Class Session</h2>
                         <div id="sessionPartsContainer" class="parts-container"></div>
                         <div class="video-wrapper">
-                            <video id="lessonVideoPlayer" controls playsinline style="display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: #000; border-radius: 16px;" preload="metadata"></video>
+                            <video id="lessonVideoPlayer"
+                                   controls
+                                   playsinline
+                                   controlsList="nodownload noplaybackrate noremoteplayback"
+                                   disablePictureInPicture
+                                   oncontextmenu="return false;"
+                                   style="display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: #000; border-radius: 16px;"
+                                   preload="metadata"></video>
                             <iframe id="lessonVideoIframe" src="" title="Math Lesson Video" allowfullscreen style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;"></iframe>
                         </div>
                     </div>
@@ -123,7 +139,14 @@
                         <h2>📝 Homework Solution Guide</h2>
                         <div id="homeworkPartsContainer" class="parts-container"></div>
                         <div class="video-wrapper">
-                            <video id="homeworkVideoPlayer" controls playsinline style="display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: #000; border-radius: 16px;" preload="metadata"></video>
+                            <video id="homeworkVideoPlayer"
+                                   controls
+                                   playsinline
+                                   controlsList="nodownload noplaybackrate noremoteplayback"
+                                   disablePictureInPicture
+                                   oncontextmenu="return false;"
+                                   style="display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: #000; border-radius: 16px;"
+                                   preload="metadata"></video>
                             <iframe id="homeworkVideoIframe" src="" title="Homework Solution Video" allowfullscreen style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;"></iframe>
                         </div>
                     </div>
