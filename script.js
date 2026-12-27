@@ -313,9 +313,7 @@ async function loadLessonData() {
 
             const resolve = (entry) => {
                 if (!entry) return "";
-                // If the entry is already a full URL (like the old one saved), keep it.
                 if (entry.startsWith("http")) return entry;
-                // If it's just a filename, prepend the auto-saved serverUrl
                 return serverUrl ? `${serverUrl.replace(/\/$/, '')}/${entry}` : "";
             };
 
@@ -346,19 +344,27 @@ async function loadLessonData() {
             document.getElementById("teacherAdminBar").style.display = "block";
             if (document.getElementById("adminCurrentLessonName")) document.getElementById("adminCurrentLessonName").textContent = finalHeadingText;
 
-            // Show current server URL as read-only info, or keep it hidden from manual edit
             const serverInput = document.getElementById("serverUrlInput");
             if (serverInput) serverInput.value = serverUrl;
+
+            // Fill session inputs with filenames (strip serverUrl for cleanliness)
+            const stripServer = (fullUrl) => {
+                if (!fullUrl) return "";
+                if (serverUrl && fullUrl.startsWith(serverUrl)) {
+                    return fullUrl.replace(serverUrl, '').replace(/^\/+/, '');
+                }
+                return fullUrl;
+            };
 
             const sessionContainer = document.getElementById("sessionInputsContainer");
             sessionContainer.innerHTML = "";
             if (activeSessionVideos.length === 0) addInput('session');
-            else activeSessionVideos.forEach(url => addInput('session', url));
+            else activeSessionVideos.forEach(url => addInput('session', stripServer(url)));
 
             const homeworkContainer = document.getElementById("homeworkInputsContainer");
             homeworkContainer.innerHTML = "";
             if (activeHomeworkVideos.length === 0) addInput('homework');
-            else activeHomeworkVideos.forEach(url => addInput('homework', url));
+            else activeHomeworkVideos.forEach(url => addInput('homework', stripServer(url)));
         }
     }
 
@@ -408,9 +414,9 @@ function addInput(type, value = "") {
     container.appendChild(div);
 }
 
-window.uploadVideoToServer = async function() {
-    const fileInput = document.getElementById('videoFileInput');
-    const statusEl = document.getElementById('uploadStatus');
+window.uploadVideoToServer = async function(type) {
+    const fileInput = document.getElementById(`${type}FileInput`);
+    const statusEl = document.getElementById(`${type}UploadStatus`);
     const serverUrl = (document.getElementById('serverUrlInput').value || "").trim();
 
     if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
@@ -443,12 +449,24 @@ window.uploadVideoToServer = async function() {
         }
 
         const data = await res.json();
-        statusEl.textContent = `✅ Uploaded as ${data.filename}! You can paste that filename below.`;
-        const firstSessionInput = document.querySelector('.sessionUrlInput');
-        if (firstSessionInput && !firstSessionInput.value.trim()) {
-            firstSessionInput.value = data.filename;
-        }
+        statusEl.textContent = `✅ Uploaded as ${data.filename}!`;
         alert(`✅ Upload complete: ${data.filename}`);
+
+        // Fill into the correct section automatically
+        const targetContainer = document.getElementById(`${type}InputsContainer`);
+        const existingInputs = targetContainer.querySelectorAll(`.${type}UrlInput`);
+
+        let targetInput = null;
+        for (const inp of existingInputs) {
+            if (!inp.value.trim()) { targetInput = inp; break; }
+        }
+        if (!targetInput) {
+            addInput(type);
+            const allInputs = targetContainer.querySelectorAll(`.${type}UrlInput`);
+            targetInput = allInputs[allInputs.length - 1];
+        }
+        targetInput.value = data.filename;
+
     } catch (err) {
         console.error(err);
         statusEl.textContent = `❌ Upload failed: ${err.message}`;
@@ -472,8 +490,6 @@ async function saveTeacherLinks() {
         document.querySelectorAll(`.${cls}`).forEach(input => {
             const val = input.value.trim();
             if (!val) return;
-            // If it's a YouTube link, clean it. If it's a full PC URL, keep as filename or full URL?
-            // Better: if it starts with our current serverUrl, strip serverUrl and store filename only.
             if (serverUrl && val.startsWith(serverUrl)) {
                 arr.push(val.replace(serverUrl, '').replace(/^\/+/, ''));
             } else if (val.startsWith("http") || val.includes("youtube.com") || val.includes("youtu.be")) {

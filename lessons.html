@@ -12,7 +12,7 @@
         .nav-right { display: flex; align-items: center; gap: 1.5rem; }
         .logout-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.85rem; transition: all 0.2s; }
         .logout-btn:hover { border-color: #ef4444; color: #ef4444; }
-        .upload-status { font-size: 0.85rem; color: #94a3b8; margin-top: 0.5rem; }
+        .upload-status { font-size: 0.85rem; color: #94a3b8; margin-top: 0.25rem; }
     </style>
 </head>
 <body>
@@ -60,18 +60,28 @@
                         
                         <!-- SERVER URL INPUT -->
                         <div class="input-group" style="width: 100%; display: flex; flex-direction: column; gap: 0.5rem;">
-                            <label style="color: #94a3b8; font-size: 0.85rem; text-align: left; display: block;">PC Video Server URL (cloudflare tunnel):</label>
+                            <label style="color: #94a3b8; font-size: 0.85rem; text-align: left; display: block;">PC Video Server URL (auto-synced from your PC):</label>
                             <input type="text" id="serverUrlInput" placeholder="https://...trycloudflare.com" style="width: 100%; padding: 0.85rem; background: #0b0f19; border: 1px solid var(--border-color); border-radius: 10px; color: #fff; font-family: inherit;">
                         </div>
 
-                        <!-- UPLOAD FROM PC -->
+                        <!-- UPLOAD SESSION VIDEO -->
                         <div class="input-group" style="width: 100%; display: flex; flex-direction: column; gap: 0.5rem;">
-                            <label style="color: #94a3b8; font-size: 0.85rem; text-align: left; display: block;">Upload Video from your PC to the server (MP4/WebM):</label>
+                            <label style="color: #94a3b8; font-size: 0.85rem; text-align: left; display: block;">Upload SESSION Video from your PC (MP4/WebM):</label>
                             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                                <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/ogg" style="flex: 1; padding: 0.85rem; background: #0b0f19; border: 1px solid var(--border-color); border-radius: 10px; color: #fff;">
-                                <button type="button" onclick="uploadVideoToServer()" style="background: var(--accent-primary); color: #fff; border: none; border-radius: 10px; padding: 0.85rem 1.2rem; font-weight: 600; cursor: pointer; font-family: inherit;">Upload</button>
+                                <input type="file" id="sessionFileInput" accept="video/mp4,video/webm,video/ogg" style="flex: 1; padding: 0.85rem; background: #0b0f19; border: 1px solid var(--border-color); border-radius: 10px; color: #fff;">
+                                <button type="button" onclick="uploadVideoToServer('session')" style="background: var(--accent-primary); color: #fff; border: none; border-radius: 10px; padding: 0.85rem 1.2rem; font-weight: 600; cursor: pointer; font-family: inherit;">Upload Session</button>
                             </div>
-                            <div id="uploadStatus" class="upload-status"></div>
+                            <div id="sessionUploadStatus" class="upload-status"></div>
+                        </div>
+
+                        <!-- UPLOAD HOMEWORK VIDEO -->
+                        <div class="input-group" style="width: 100%; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <label style="color: #94a3b8; font-size: 0.85rem; text-align: left; display: block;">Upload HOMEWORK Video from your PC (MP4/WebM):</label>
+                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                <input type="file" id="homeworkFileInput" accept="video/mp4,video/webm,video/ogg" style="flex: 1; padding: 0.85rem; background: #0b0f19; border: 1px solid var(--border-color); border-radius: 10px; color: #fff;">
+                                <button type="button" onclick="uploadVideoToServer('homework')" style="background: var(--accent-primary); color: #fff; border: none; border-radius: 10px; padding: 0.85rem 1.2rem; font-weight: 600; cursor: pointer; font-family: inherit;">Upload Homework</button>
+                            </div>
+                            <div id="homeworkUploadStatus" class="upload-status"></div>
                         </div>
 
                         <!-- SESSION VIDEO INPUTS -->
