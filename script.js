@@ -224,15 +224,13 @@ function renderParts(videos, containerId, playerId, iframeId) {
     }
 
     const playSource = (src) => {
-        // If it looks like a YouTube embed or link, use iframe
-        if (src.includes("youtube.com/embed") || src.includes("youtu.be") || (src.includes("youtube.com/watch"))) {
+        if (src.includes("youtube.com/embed") || src.includes("youtu.be") || src.includes("youtube.com/watch")) {
             const clean = cleanYoutubeUrl(src);
             iframe.src = clean;
             iframe.style.display = "block";
             videoPlayer.style.display = "none";
             videoPlayer.pause();
         } else {
-            // Otherwise assume it's a PC server video URL
             videoPlayer.src = src;
             videoPlayer.style.display = "block";
             iframe.style.display = "none";
@@ -300,7 +298,6 @@ async function loadLessonData() {
     try {
         const { doc, getDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
 
-        // Load global server config
         const serverSnap = await getDoc(doc(window.db, "config", "server"));
         if (serverSnap.exists()) {
             serverUrl = serverSnap.data().url || "";
@@ -316,8 +313,9 @@ async function loadLessonData() {
 
             const resolve = (entry) => {
                 if (!entry) return "";
-                if (entry.startsWith("http") || entry.includes("youtube.com") || entry.includes("youtu.be")) return entry;
-                // Treat as filename on PC server
+                // If the entry is already a full URL (like the old one saved), keep it.
+                if (entry.startsWith("http")) return entry;
+                // If it's just a filename, prepend the auto-saved serverUrl
                 return serverUrl ? `${serverUrl.replace(/\/$/, '')}/${entry}` : "";
             };
 
@@ -348,7 +346,7 @@ async function loadLessonData() {
             document.getElementById("teacherAdminBar").style.display = "block";
             if (document.getElementById("adminCurrentLessonName")) document.getElementById("adminCurrentLessonName").textContent = finalHeadingText;
 
-            // Populate server URL input
+            // Show current server URL as read-only info, or keep it hidden from manual edit
             const serverInput = document.getElementById("serverUrlInput");
             if (serverInput) serverInput.value = serverUrl;
 
@@ -420,7 +418,7 @@ window.uploadVideoToServer = async function() {
         return;
     }
     if (!serverUrl) {
-        alert("Please enter your PC Server URL (trycloudflare link) first.");
+        alert("No server URL found yet. Wait for your PC tunnel to start and refresh.");
         return;
     }
 
@@ -446,7 +444,6 @@ window.uploadVideoToServer = async function() {
 
         const data = await res.json();
         statusEl.textContent = `✅ Uploaded as ${data.filename}! You can paste that filename below.`;
-        // Auto-fill the first session input if empty
         const firstSessionInput = document.querySelector('.sessionUrlInput');
         if (firstSessionInput && !firstSessionInput.value.trim()) {
             firstSessionInput.value = data.filename;
@@ -475,10 +472,14 @@ async function saveTeacherLinks() {
         document.querySelectorAll(`.${cls}`).forEach(input => {
             const val = input.value.trim();
             if (!val) return;
-            if (val.startsWith("http") || val.includes("youtube.com") || val.includes("youtu.be")) {
+            // If it's a YouTube link, clean it. If it's a full PC URL, keep as filename or full URL?
+            // Better: if it starts with our current serverUrl, strip serverUrl and store filename only.
+            if (serverUrl && val.startsWith(serverUrl)) {
+                arr.push(val.replace(serverUrl, '').replace(/^\/+/, ''));
+            } else if (val.startsWith("http") || val.includes("youtube.com") || val.includes("youtu.be")) {
                 arr.push(cleanYoutubeUrl(val));
             } else {
-                arr.push(val); // store filename as-is
+                arr.push(val);
             }
         });
         return arr;
